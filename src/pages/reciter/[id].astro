@@ -1,0 +1,49 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { all, get } from '../../lib/db';
+import { SURAHS } from '../../lib/surahs';
+const reciter = get('SELECT * FROM reciters WHERE id = ?', Number(Astro.params.id) || 0);
+if (!reciter) return new Response('القارئ غير موجود', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+const tracks = all('SELECT * FROM recitations WHERE reciter_id = ? ORDER BY surah, riwaya', reciter.id);
+---
+<Layout title={reciter.name}>
+  <a class="back-link" href="/">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg> جميع القراء
+  </a>
+  <section class="reciter-hero">
+    <div class="reciter-portrait" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0m12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></div>
+    <div class="reciter-intro">
+      <span class="eyebrow">القارئ</span>
+      <h1>{reciter.name}</h1>
+      {reciter.bio && <p>{reciter.bio}</p>}
+      <div class="reciter-actions">
+        <button type="button" class="primary-button" data-play-all>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg> تشغيل الكل
+        </button>
+        <button type="button" class="outline-button" data-fav={reciter.id} aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>
+          <span>أضف للمفضلة</span>
+        </button>
+      </div>
+    </div>
+    <span class="reciter-seal" aria-hidden="true">۞</span>
+  </section>
+  <section class="section-block" aria-labelledby="reciter-tracks-heading">
+    <div class="section-heading">
+      <div><span class="eyebrow">من المصحف الشريف</span><h2 id="reciter-tracks-heading">التلاوات</h2></div>
+      <span class="result-count">{tracks.length} سورة</span>
+    </div>
+    <ul class="track-list">
+      {tracks.map((t) => (
+        <li class="track-row">
+          <span class="mark" aria-label={`السورة ${t.surah}`}>{t.surah}</span>
+          <span class="track-info"><strong>سورة {SURAHS[t.surah - 1]}</strong><small>{t.riwaya}</small></span>
+          <button type="button" class="icon-button track-play" data-track data-id={t.id} data-url={t.url} data-title={`سورة ${SURAHS[t.surah - 1]}، ${reciter.name}`} aria-label={`تشغيل سورة ${SURAHS[t.surah - 1]} بصوت ${reciter.name}`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg>
+          </button>
+        </li>
+      ))}
+    </ul>
+    {tracks.length === 0 && <p class="empty-state"><span class="empty-icon" aria-hidden="true">۞</span><strong>لا توجد تلاوات بعد</strong><span>ستظهر التلاوات المتاحة هنا.</span></p>}
+  </section>
+</Layout>

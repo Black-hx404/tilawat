@@ -1,0 +1,22 @@
+{
+  "name": "tilawat",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "start": "node ./dist/server/entry.mjs",
+    "create-admin": "node --experimental-strip-types scripts/create-admin.ts",
+    "seed": "node --experimental-strip-types scripts/seed.ts",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.2.3",
+    "@fontsource/ibm-plex-sans-arabic": "^6.0.0",
+    "@fontsource/reem-kufi": "^6.0.1",
+    "astro": "^7.5.5"
+  }
+}

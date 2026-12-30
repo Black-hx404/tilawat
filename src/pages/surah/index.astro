@@ -1,0 +1,24 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { SURAHS } from '../../lib/surahs';
+---
+<Layout title="السور">
+  <section class="page-intro">
+    <span class="eyebrow">تصفّح القرآن الكريم</span>
+    <h1>السور</h1>
+    <p>اختر سورة لتستعرض التلاوات المتاحة لها.</p>
+  </section>
+  <div class="surah-search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+    <input id="q" type="search" placeholder="ابحث باسم السورة" aria-label="ابحث باسم السورة" />
+  </div>
+  <p class="result-count surah-count">{SURAHS.length} سورة</p>
+  <div class="surah-grid" aria-label="قائمة السور">
+    {SURAHS.map((name, i) => <a class="surah-card" href={`/surah/${i + 1}`} data-surah-name={name}>
+      <span class="mark" aria-label={`السورة ${i + 1}`}>{i + 1}</span>
+      <span class="surah-card-name">{name}</span>
+      <svg class="card-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </a>)}
+  </div>
+  <p id="empty" class="empty-state" hidden><span class="empty-icon" aria-hidden="true">۞</span><strong>لم نعثر على هذه السورة</strong><span>تحقق من الاسم أو جرّب عبارة أخرى.</span></p>
+</Layout>

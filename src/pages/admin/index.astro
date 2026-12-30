@@ -1,0 +1,25 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { all, get } from '../../lib/db';
+import { SURAHS } from '../../lib/surahs';
+const s = get(`SELECT (SELECT COUNT(*) FROM reciters) AS reciters,
+  (SELECT COUNT(*) FROM recitations) AS tracks, (SELECT COALESCE(SUM(plays),0) FROM recitations) AS plays`)!;
+const top = all(`SELECT c.surah, c.plays, r.name FROM recitations c JOIN reciters r ON r.id=c.reciter_id
+  WHERE c.plays > 0 ORDER BY c.plays DESC LIMIT 10`);
+---
+<Admin title="الإحصاءات">
+  <span class="eyebrow">نظرة عامة</span>
+  <h1>الإحصاءات</h1>
+  <div class="stats" aria-label="ملخص الإحصاءات">
+    <article class="stat-card"><strong>{s.reciters}</strong><span>القراء</span></article>
+    <article class="stat-card"><strong>{s.tracks}</strong><span>التلاوات</span></article>
+    <article class="stat-card"><strong>{s.plays}</strong><span>مرات التشغيل</span></article>
+  </div>
+  <h2>الأكثر استماعاً</h2>
+  {top.length > 0 ? <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th scope="col">السورة</th><th scope="col">القارئ</th><th scope="col">مرات التشغيل</th></tr></thead>
+      <tbody>{top.map((t) => <tr><td>سورة {SURAHS[t.surah - 1]}</td><td>{t.name}</td><td>{t.plays}</td></tr>)}</tbody>
+    </table>
+  </div> : <p class="empty-state"><span class="empty-icon" aria-hidden="true">۞</span><strong>لا توجد مرات تشغيل بعد</strong><span>ستظهر الإحصاءات هنا عند الاستماع إلى التلاوات.</span></p>}
+</Admin>

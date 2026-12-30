@@ -1,0 +1,67 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { all } from '../lib/db';
+import { RIWAYAT } from '../lib/validate';
+const reciters = all(`SELECT r.id, r.name, COUNT(c.id) AS total, group_concat(DISTINCT c.riwaya) AS riwaya
+  FROM reciters r LEFT JOIN recitations c ON c.reciter_id = r.id GROUP BY r.id ORDER BY r.name`);
+---
+<Layout title="القراء">
+  <section class="home-hero">
+    <div class="hero-copy">
+      <span class="eyebrow"><span aria-hidden="true">۞</span> تلاوات القرآن الكريم</span>
+      <h1>أنصت بقلبك.</h1>
+      <p>اختر قارئك، وابحث عن السورة التي تحب أن تستمع إليها.</p>
+      <div class="hero-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+        <input id="q" type="search" placeholder="ابحث عن قارئك المفضل" aria-label="ابحث باسم القارئ" />
+        <a href="/surah" class="search-surahs">تصفح السور</a>
+      </div>
+      <div class="hero-filters">
+        <label for="riwaya">الرواية</label>
+        <select id="riwaya" aria-label="تصفية حسب الرواية"><option value="">كل الروايات</option>{RIWAYAT.map((r) => <option>{r}</option>)}</select>
+        <button type="button" id="only-favs" class="text-button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>
+          المفضلة فقط
+        </button>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="ornament ornament-one"></div><div class="ornament ornament-two"></div>
+      <div class="hero-seal"><span>۞</span><small>وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</small></div>
+    </div>
+  </section>
+
+  <section id="resume-card" class="resume-card" aria-label="متابعة الاستماع" hidden>
+    <div class="resume-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></svg>
+    </div>
+    <div class="resume-copy">
+      <span class="eyebrow">تابع الاستماع</span>
+      <p id="resume-title"></p>
+      <small id="resume-time"></small>
+    </div>
+    <button type="button" id="resume-play" class="primary-button">متابعة</button>
+  </section>
+
+  <section class="section-block" aria-labelledby="reciters-heading">
+    <div class="section-heading">
+      <div><span class="eyebrow">استمع وتدبّر</span><h2 id="reciters-heading">أصوات تقرّبك</h2></div>
+      <span class="result-count">{reciters.length} قارئاً</span>
+    </div>
+    <ul class="reader-grid" aria-label="قائمة القراء">
+      {reciters.map((r) => (
+        <li class="reader-card" data-name={r.name} data-reciter={r.id} data-riwayat={(r.riwaya ?? '').replaceAll(',', '|')}>
+          <a href={`/reciter/${r.id}`} class="reader-card-link">
+            <span class="reader-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0m12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></span>
+            <span class="reader-info"><strong>{r.name}</strong><small>{r.total} تلاوة</small></span>
+            <svg class="card-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p id="empty" class="empty-state" hidden={reciters.length > 0}>
+      <span class="empty-icon" aria-hidden="true">۞</span>
+      <strong>لا يوجد قراء مطابقون</strong><span>جرّب تغيير عبارة البحث أو خيارات التصفية.</span>
+    </p>
+  </section>
+</Layout>

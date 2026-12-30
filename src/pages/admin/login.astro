@@ -1,0 +1,39 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { get, run } from '../../lib/db';
+import { allowAttempt, clearAttempts, hashPassword, hashToken, newToken, verifyPassword } from '../../lib/auth';
+const dummy = hashPassword('dummy');
+let error = '';
+if (Astro.request.method === 'POST') {
+  const ip = Astro.clientAddress;
+  if (!allowAttempt(ip)) {
+    error = 'محاولات كثيرة. حاول بعد 15 دقيقة.';
+    Astro.response.status = 429;
+  } else {
+    const form = await Astro.request.formData();
+    const admin = get('SELECT * FROM admins WHERE username = ?', String(form.get('username') ?? ''));
+    const ok = verifyPassword(String(form.get('password') ?? '').slice(0, 200), admin?.password ?? dummy);
+    if (admin && ok) {
+      clearAttempts(ip);
+      const token = newToken();
+      const maxAge = 8 * 3600;
+      run('DELETE FROM sessions WHERE expires < ?', Date.now());
+      run('INSERT INTO sessions VALUES (?, ?, ?)', hashToken(token), admin.id, Date.now() + maxAge * 1000);
+      Astro.cookies.set('session', token, { httpOnly: true, sameSite: 'strict', path: '/', maxAge,
+        secure: process.env.COOKIE_SECURE !== 'false' && !import.meta.env.DEV });
+      return Astro.redirect('/admin');
+    }
+    error = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
+    Astro.response.status = 401;
+  }
+}
+---
+<Admin title="تسجيل الدخول" nav={false}>
+  <h1>تسجيل الدخول</h1>
+  {error && <p class="msg" role="alert">{error}</p>}
+  <form class="stack" method="post">
+    <label>اسم المستخدم<input name="username" autocomplete="username" required /></label>
+    <label>كلمة المرور<input type="password" name="password" autocomplete="current-password" required /></label>
+    <button class="primary">دخول</button>
+  </form>
+</Admin>

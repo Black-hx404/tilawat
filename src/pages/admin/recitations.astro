@@ -1,0 +1,125 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { all, get, run } from '../../lib/db';
+import { SURAHS } from '../../lib/surahs';
+import { RIWAYAT, isAudioUrl, isSurah, text } from '../../lib/validate';
+import {
+  AudioUploadError,
+  isLocalAudioUrl,
+  MAX_AUDIO_UPLOAD_BYTES,
+  removeLocalAudioUpload,
+  storeAudioUpload,
+} from '../../lib/uploads';
+let error = '';
+let formUrl = '';
+
+async function removeIfUnused(url: string) {
+  if (!isLocalAudioUrl(url) || get('SELECT 1 AS ok FROM recitations WHERE url = ? LIMIT 1', url)) return;
+  try {
+    await removeLocalAudioUpload(url);
+  } catch (cleanupError) {
+    console.error('تعذر حذف ملف صوتي محلي غير مستخدم:', cleanupError);
+  }
+}
+
+if (Astro.request.method === 'POST') {
+  const contentLength = Number(Astro.request.headers.get('content-length') ?? 0);
+  if (contentLength > MAX_AUDIO_UPLOAD_BYTES + 2 * 1024 * 1024) {
+    error = 'الحد الأقصى لحجم الملف هو 100MiB.';
+    Astro.response.status = 413;
+  } else {
+    const f = await Astro.request.formData();
+    const id = Number(f.get('id')) || 0;
+    if (f.get('action') === 'delete') {
+      const old = get('SELECT url FROM recitations WHERE id = ?', id);
+      run('DELETE FROM recitations WHERE id = ?', id);
+      if (old?.url) await removeIfUnused(old.url);
+      return Astro.redirect('/admin/recitations');
+    }
+
+    const reciter = Number(f.get('reciter'));
+    const surah = Number(f.get('surah'));
+    const riwaya = text(f.get('riwaya'), 60);
+    formUrl = text(f.get('url'), 1000);
+    const fileEntry = f.get('audio');
+    const audioFile = fileEntry instanceof File && fileEntry.size > 0 ? fileEntry : null;
+    const existing = id ? get('SELECT url FROM recitations WHERE id = ?', id) : undefined;
+
+    if (fileEntry && typeof fileEntry === 'string') error = 'اختر ملفاً صوتياً صالحاً.';
+    else if (!get('SELECT 1 AS ok FROM reciters WHERE id = ?', reciter || 0) || !isSurah(surah) || !RIWAYAT.includes(riwaya))
+      error = 'اختر القارئ والسورة والرواية.';
+    else if (get('SELECT 1 AS ok FROM recitations WHERE reciter_id=? AND surah=? AND riwaya=? AND id<>?', reciter, surah, riwaya, id))
+      error = 'هذه التلاوة مضافة بالفعل.';
+    else {
+      let uploadedUrl = '';
+      if (audioFile) {
+        try {
+          uploadedUrl = await storeAudioUpload(audioFile);
+        } catch (uploadError) {
+          if (uploadError instanceof AudioUploadError) error = uploadError.message;
+          else throw uploadError;
+        }
+      }
+
+      const url = uploadedUrl || formUrl;
+      if (!error && !isAudioUrl(url)) error = 'أدخل رابطاً يبدأ بـ https:// أو /، أو ارفع ملفاً صوتياً.';
+      if (!error) {
+        try {
+          if (id) run('UPDATE recitations SET reciter_id=?, surah=?, riwaya=?, url=? WHERE id=?', reciter, surah, riwaya, url, id);
+          else run('INSERT INTO recitations (reciter_id, surah, riwaya, url) VALUES (?,?,?,?)', reciter, surah, riwaya, url);
+        } catch (databaseError) {
+          if (uploadedUrl) {
+            try {
+              await removeLocalAudioUpload(uploadedUrl);
+            } catch (cleanupError) {
+              console.error('تعذر تنظيف الملف بعد فشل حفظ التلاوة:', cleanupError);
+            }
+          }
+          throw databaseError;
+        }
+        if (existing?.url && existing.url !== url) await removeIfUnused(existing.url);
+        return Astro.redirect('/admin/recitations');
+      }
+    }
+  }
+}
+const edit = get('SELECT * FROM recitations WHERE id = ?', Number(Astro.url.searchParams.get('edit')) || 0);
+const reciters = all('SELECT id, name FROM reciters ORDER BY name');
+const page = Math.max(1, Math.floor(Number(Astro.url.searchParams.get('page'))) || 1);
+const rows = all(`SELECT c.*, r.name FROM recitations c JOIN reciters r ON r.id=c.reciter_id
+  ORDER BY c.id DESC LIMIT 51 OFFSET ?`, (page - 1) * 50);
+---
+<Admin title="التلاوات">
+  <span class="eyebrow">إدارة المحتوى</span>
+  <h1>{edit ? 'تعديل تلاوة' : 'إضافة تلاوة'}</h1>
+  {error && <p class="msg" role="alert">{error}</p>}
+  {reciters.length === 0 ? <p class="msg">أضف قارئاً أولاً من <a href="/admin/reciters">صفحة القراء</a>.</p> : (
+    <form class="stack" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="id" value={edit?.id ?? ''} />
+      <label>القارئ<select name="reciter">{reciters.map((r) => <option value={r.id} selected={r.id === edit?.reciter_id}>{r.name}</option>)}</select></label>
+      <label>السورة<select name="surah">{SURAHS.map((s, i) => <option value={i + 1} selected={i + 1 === edit?.surah}>{i + 1}. {s}</option>)}</select></label>
+      <label>الرواية<select name="riwaya">{RIWAYAT.map((r) => <option selected={r === edit?.riwaya}>{r}</option>)}</select></label>
+      <label>رابط الملف الصوتي<input name="url" dir="ltr" value={formUrl || edit?.url || ''} placeholder="https:// أو /demo.wav" /></label>
+      <label>أو ارفع ملفاً صوتياً<input name="audio" type="file" accept=".mp3,.wav,.ogg,.m4a,.flac,audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/flac" /></label>
+      <small class="field-hint">الصيغ: MP3 وWAV وOGG وM4A وFLAC — الحد الأقصى 100MiB. الملف المرفوع يحل محل الرابط.</small>
+      <button class="primary" type="submit">حفظ التلاوة</button>
+    </form>
+  )}
+  <h2>التلاوات</h2>
+  {rows.length > 0 ? <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th scope="col">السورة والقارئ</th><th scope="col">الرواية</th><th scope="col">الإجراءات</th></tr></thead>
+      <tbody>{rows.slice(0, 50).map((t) => <tr>
+        <td>سورة {SURAHS[t.surah - 1]}، {t.name}</td>
+        <td>{t.riwaya}</td>
+        <td class="table-actions">
+          <a href={`/admin/recitations?edit=${t.id}`}>تعديل</a>
+          <form method="post" data-confirm="حذف هذه التلاوة؟">
+            <input type="hidden" name="id" value={t.id} /><button type="submit" name="action" value="delete">حذف</button>
+          </form>
+        </td>
+      </tr>)}</tbody>
+    </table>
+  </div> : <p class="empty-state"><span class="empty-icon" aria-hidden="true">۞</span><strong>لا توجد تلاوات بعد</strong><span>استخدم النموذج أعلاه لإضافة تلاوة.</span></p>}
+  <p class="pagination">{page > 1 && <a href={`?page=${page - 1}`}>الصفحة السابقة</a>} {rows.length > 50 && <a href={`?page=${page + 1}`}>الصفحة التالية</a>}</p>
+</Admin>

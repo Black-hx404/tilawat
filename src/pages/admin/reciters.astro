@@ -1,0 +1,61 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { all, get, run } from '../../lib/db';
+import { text } from '../../lib/validate';
+import { isLocalAudioUrl, removeLocalAudioUpload } from '../../lib/uploads';
+let error = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const id = Number(f.get('id')) || 0;
+  if (f.get('action') === 'delete') {
+    const uploads = [...new Set(all('SELECT url FROM recitations WHERE reciter_id = ?', id)
+      .map((track) => track.url).filter(isLocalAudioUrl))];
+    run('DELETE FROM reciters WHERE id = ?', id);
+    for (const url of uploads) {
+      if (get('SELECT 1 AS ok FROM recitations WHERE url = ? LIMIT 1', url)) continue;
+      try {
+        await removeLocalAudioUpload(url);
+      } catch (cleanupError) {
+        console.error('تعذر حذف ملف صوتي محلي غير مستخدم:', cleanupError);
+      }
+    }
+    return Astro.redirect('/admin/reciters');
+  }
+  const name = text(f.get('name'), 120);
+  const bio = text(f.get('bio'), 2000);
+  if (!name) error = 'اكتب اسم القارئ.';
+  else {
+    if (id) run('UPDATE reciters SET name = ?, bio = ? WHERE id = ?', name, bio, id);
+    else run('INSERT INTO reciters (name, bio) VALUES (?, ?)', name, bio);
+    return Astro.redirect('/admin/reciters');
+  }
+}
+const edit = get('SELECT * FROM reciters WHERE id = ?', Number(Astro.url.searchParams.get('edit')) || 0);
+const reciters = all('SELECT * FROM reciters ORDER BY name');
+---
+<Admin title="القراء">
+  <span class="eyebrow">إدارة المحتوى</span>
+  <h1>{edit ? 'تعديل قارئ' : 'إضافة قارئ'}</h1>
+  {error && <p class="msg" role="alert">{error}</p>}
+  <form class="stack" method="post">
+    <input type="hidden" name="id" value={edit?.id ?? ''} />
+    <label>الاسم<input name="name" required maxlength="120" value={edit?.name ?? ''} /></label>
+    <label>نبذة<textarea name="bio" rows="3" maxlength="2000">{edit?.bio ?? ''}</textarea></label>
+    <button class="primary" type="submit">حفظ القارئ</button>
+  </form>
+  <h2>القراء</h2>
+  {reciters.length > 0 ? <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th scope="col">القارئ</th><th scope="col">الإجراءات</th></tr></thead>
+      <tbody>{reciters.map((r) => <tr>
+        <td>{r.name}</td>
+        <td class="table-actions">
+          <a href={`/admin/reciters?edit=${r.id}`}>تعديل</a>
+          <form method="post" data-confirm={`حذف ${r.name} وكل تلاواته؟`}>
+            <input type="hidden" name="id" value={r.id} /><button type="submit" name="action" value="delete">حذف</button>
+          </form>
+        </td>
+      </tr>)}</tbody>
+    </table>
+  </div> : <p class="empty-state"><span class="empty-icon" aria-hidden="true">۞</span><strong>لا يوجد قراء بعد</strong><span>استخدم النموذج أعلاه لإضافة أول قارئ.</span></p>}
+</Admin>

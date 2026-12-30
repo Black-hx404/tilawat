@@ -1,0 +1,41 @@
+---
+import '@fontsource/reem-kufi/arabic-600.css';
+import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+import '../styles/global.css';
+const { title, nav = true } = Astro.props;
+---
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex" /><title>{title} | لوحة التحكم</title>
+</head>
+<body>
+  <header class="admin-header">
+    <div class="admin-topbar wrap">
+      <span class="brand"><span class="brand-mark" aria-hidden="true">ت</span>لوحة التحكم</span>
+      {nav && <div class="admin-header-actions">
+        <a href="/">عرض الموقع</a>
+        <form method="post" action="/admin/logout"><button type="submit">تسجيل الخروج</button></form>
+      </div>}
+    </div>
+  </header>
+  {nav ? <div class="admin-shell wrap">
+    <aside class="admin-sidebar" aria-label="قائمة لوحة التحكم">
+      <p class="sidebar-label">إدارة المحتوى</p>
+      <nav>
+        <a href="/admin" aria-current={Astro.url.pathname === '/admin' ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zm10 0h8v5h-8zm0 7h8v11h-8zM3 13h8v8H3z"/></svg>الإحصاءات</a>
+        <a href="/admin/reciters" aria-current={Astro.url.pathname === '/admin/reciters' ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2zm15-17a4 4 0 0 1 0 8m1 3a6 6 0 0 1 4 6"/></svg>القراء</a>
+        <a href="/admin/recitations" aria-current={Astro.url.pathname === '/admin/recitations' ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0m12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg>التلاوات</a>
+      </nav>
+    </aside>
+    <main class="admin-content"><slot /></main>
+  </div> : <main class="wrap admin-login-content"><slot /></main>}
+  <script>
+    document.addEventListener('submit', (e) => {
+      const msg = (e.target as HTMLFormElement).dataset.confirm;
+      if (msg && !confirm(msg)) e.preventDefault();
+    });
+  </script>
+</body>
+</html>
